@@ -2,13 +2,16 @@ const whatsappClient = require("./whatsapp.client");
 const registerWhatsAppEvents = require("./whatsapp.events");
 
 let connectionStatus = "DISCONNECTED";
+let connectionError = "";
 let isInitializing = false;
+let eventsRegistered = false;
 
-const updateStatus = (status) => {
+const updateStatus = (status, error = "") => {
   connectionStatus = status;
+  connectionError = error ? String(error) : "";
 };
 
-const initializeWhatsApp = async () => {
+const initializeWhatsApp = async (io) => {
   if (isInitializing || connectionStatus === "CONNECTED") {
     return;
   }
@@ -16,12 +19,31 @@ const initializeWhatsApp = async () => {
   isInitializing = true;
   updateStatus("INITIALIZING");
 
-  registerWhatsAppEvents(whatsappClient, updateStatus);
-
   try {
+    if (!eventsRegistered) {
+      registerWhatsAppEvents(
+        whatsappClient,
+        updateStatus,
+        io,
+        getConnectionStatus,
+        getConnectionError,
+      );
+      eventsRegistered = true;
+    }
+
     await whatsappClient.initialize();
   } catch (error) {
-    updateStatus("DISCONNECTED");
+    try {
+      await whatsappClient.destroy();
+    } catch (cleanupError) {
+      console.error("WhatsApp browser cleanup failed:", cleanupError);
+    }
+
+    updateStatus("DISCONNECTED", error.message);
+    io.emit("whatsapp-status", {
+      status: "DISCONNECTED",
+      error: error.message,
+    });
     console.error("WhatsApp initialization error:", error);
     throw error;
   } finally {
@@ -30,8 +52,10 @@ const initializeWhatsApp = async () => {
 };
 
 const getConnectionStatus = () => connectionStatus;
+const getConnectionError = () => connectionError;
 
 module.exports = {
+  getConnectionError,
   initializeWhatsApp,
   getConnectionStatus,
 };

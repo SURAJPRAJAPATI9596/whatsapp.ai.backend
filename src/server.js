@@ -1,25 +1,13 @@
 require("dotenv").config();
-const app = require("./app");
-const whatsappClient = require("./whatsapp/whatsapp.client");
-const registerWhatsAppEvents = require("./whatsapp/whatsapp.events");
+const { server, io } = require("./app");
+const { initializeWhatsApp } = require("./whatsapp/whatsapp.connections");
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.SERVER_PORT || 8080;
 
-let whatsappStatus = "INITIALIZING";
-
-// Register all WhatsApp event listeners BEFORE initialization.
-registerWhatsAppEvents(whatsappClient, (status) => {
-  whatsappStatus = status;
-  console.log("WhatsApp Status:", status);
-});
-
-const server = app.listen(PORT, async () => {
+server.listen(PORT, () => {
   console.log(`WhatsApp AI server running on port ${PORT}`);
 
-  try {
-    await whatsappClient.initialize();
-  } catch (error) {
-    whatsappStatus = "INITIALIZATION_FAILED";
+  initializeWhatsApp(io).catch((error) => {
     console.error("WhatsApp initialization failed:", error);
-  }
+  });
 });
