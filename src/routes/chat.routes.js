@@ -5,5 +5,20 @@ const requireWhatsAppConnected = require("../middlewares/whatsapp.middleware");
 const router = express.Router();
 
 router.get("/", requireWhatsAppConnected, chatController.getChats);
+router.patch(
+  "/:chatId/ai-mode",
+  requireWhatsAppConnected,
+  chatController.updateAiMode,
+);
+router.post(
+  "/:chatId/messages",
+  requireWhatsAppConnected,
+  chatController.sendMessage,
+);
+router.post(
+  "/:chatId/suggestions",
+  requireWhatsAppConnected,
+  chatController.suggestReply,
+);
 
 module.exports = router;

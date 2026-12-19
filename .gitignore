@@ -10,6 +10,8 @@ node_modules/
 # WhatsApp authentication sessions
 .wwebjs_auth/
 .wwebjs_cache/
+.whatsapp-ai-chat-state.json
+.whatsapp-ai-chat-state.json.*.tmp
 
 # Puppeteer / Chrome cache
 .puppeteer_cache/

@@ -1,5 +1,11 @@
 const qrcode = require("qrcode-terminal");
-const chatService = require("./../services/ai-chat.service");
+const aiChatService = require("./../services/ai-chat.service");
+const getConversationContext = require("../services/conversation-context.service");
+const {
+  getChatAiState,
+  setChatAiHandoff,
+} = require("../services/chat-ai-state.service");
+const serializeId = require("../utils/serializeId.utils");
 
 let latestQr = null;
 
@@ -76,11 +82,30 @@ const registerWhatsAppEvents = (
     });
   });
   client.on("message", async (msg) => {
-    const text = await chatService(msg.body);
-    //console.log(msg);
-    await msg.reply(text.content);
-    console.log("received : ", msg.body);
-    console.log("reply text : ", text.content);
+    if (msg.fromMe) {
+      return;
+    }
+
+    const chatId = msg.from;
+    if (!chatId || getChatAiState(chatId).mode !== "AI_RESPONSE") {
+      return;
+    }
+
+    try {
+      const conversation = await getConversationContext(chatId, msg);
+      const decision = await aiChatService.generateReply(conversation);
+
+      if (decision.status === "handoff") {
+        const state = setChatAiHandoff(chatId);
+        io.emit("chat-ai-state", { chatId, ...state });
+        console.log(`AI handed off chat ${chatId} because it could not answer confidently.`);
+        return;
+      }
+
+      await msg.reply(decision.reply);
+    } catch (error) {
+      console.error(`AI reply failed for chat ${chatId}:`, error);
+    }
   });
   client.on("auth_failure", (message) => {
     latestQr = null;

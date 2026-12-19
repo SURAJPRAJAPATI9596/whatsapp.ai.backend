@@ -6,6 +6,7 @@ const contactRoutes = require("./routes/contact.routes");
 const chatRoutes = require("./routes/chat.routes");
 const messageRoutes = require("./routes/message.routes");
 const whatsappRoutes = require("./routes/whatsapp.routes");
+const instructionsRoutes = require("./routes/instructions.routes");
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use("/api/v1/contacts", contactRoutes);
 app.use("/api/v1/chats", chatRoutes);
 app.use("/api/v1/chats", messageRoutes);
 app.use("/api/v1/whatsapp", whatsappRoutes);
+app.use("/api/v1/instructions", instructionsRoutes);
 
 const server = http.createServer(app);
 
