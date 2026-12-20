@@ -4,6 +4,7 @@ const registerWhatsAppEvents = require("./whatsapp.events");
 let connectionStatus = "DISCONNECTED";
 let connectionError = "";
 let isInitializing = false;
+let isLoggingOut = false;
 let eventsRegistered = false;
 
 const updateStatus = (status, error = "") => {
@@ -12,7 +13,12 @@ const updateStatus = (status, error = "") => {
 };
 
 const initializeWhatsApp = async (io) => {
-  if (isInitializing || connectionStatus === "CONNECTED") {
+  if (
+    isInitializing ||
+    isLoggingOut ||
+    connectionStatus === "CONNECTED" ||
+    connectionStatus === "DISCONNECTING"
+  ) {
     return;
   }
 
@@ -51,6 +57,38 @@ const initializeWhatsApp = async (io) => {
   }
 };
 
+const logoutWhatsApp = async (io) => {
+  if (isInitializing || isLoggingOut) {
+    const error = new Error("Wait for the current WhatsApp connection operation to finish.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  if (connectionStatus !== "CONNECTED") {
+    const error = new Error("WhatsApp is not connected.");
+    error.statusCode = 409;
+    throw error;
+  }
+
+  isLoggingOut = true;
+  updateStatus("DISCONNECTING");
+  io.emit("whatsapp-status", { status: "DISCONNECTING" });
+
+  try {
+    await whatsappClient.logout();
+    updateStatus("DISCONNECTED");
+    io.emit("whatsapp-status", { status: "DISCONNECTED" });
+  } catch (error) {
+    if (getConnectionStatus() === "DISCONNECTING") {
+      updateStatus("CONNECTED");
+      io.emit("whatsapp-status", { status: "CONNECTED" });
+    }
+    throw error;
+  } finally {
+    isLoggingOut = false;
+  }
+};
+
 const getConnectionStatus = () => connectionStatus;
 const getConnectionError = () => connectionError;
 
@@ -58,4 +96,5 @@ module.exports = {
   getConnectionError,
   initializeWhatsApp,
   getConnectionStatus,
+  logoutWhatsApp,
 };

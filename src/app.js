@@ -7,9 +7,10 @@ const chatRoutes = require("./routes/chat.routes");
 const messageRoutes = require("./routes/message.routes");
 const whatsappRoutes = require("./routes/whatsapp.routes");
 const instructionsRoutes = require("./routes/instructions.routes");
+const logger = require("./middlewares/logger.middleware");
 
 const app = express();
-
+app.use(logger);
 app.use(cors({ origin: process.env.FRONTEND_URL }));
 app.use(express.json());
 app.use("/api/v1/contacts", contactRoutes);

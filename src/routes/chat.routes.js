@@ -1,10 +1,16 @@
 const express = require("express");
 const chatController = require("../controllers/chat.controller");
+const aiPreviewController = require("../controllers/ai-preview.controller");
 const requireWhatsAppConnected = require("../middlewares/whatsapp.middleware");
 
 const router = express.Router();
 
 router.get("/", requireWhatsAppConnected, chatController.getChats);
+router.post(
+  "/preview",
+  requireWhatsAppConnected,
+  aiPreviewController.generatePreview,
+);
 router.patch(
   "/:chatId/ai-mode",
   requireWhatsAppConnected,

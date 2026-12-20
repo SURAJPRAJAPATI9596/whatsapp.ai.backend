@@ -1,6 +1,7 @@
 const qrcode = require("qrcode-terminal");
 const aiChatService = require("./../services/ai-chat.service");
 const getConversationContext = require("../services/conversation-context.service");
+const { getInstructionsForChat } = require("../services/instructions.service");
 const {
   getChatAiState,
   setChatAiHandoff,
@@ -8,6 +9,39 @@ const {
 const serializeId = require("../utils/serializeId.utils");
 
 let latestQr = null;
+
+const handoffChat = (io, chatId) => {
+  try {
+    const state = setChatAiHandoff(chatId);
+    io.emit("chat-ai-state", { chatId, ...state });
+  } catch (error) {
+    console.error(`Failed to hand off AI replies for chat ${chatId}:`, error);
+  }
+};
+
+const emitWhatsappMessage = (io, message) => {
+  const chatId = serializeId(message.fromMe ? message.to : message.from);
+  const id = serializeId(message.id);
+
+  if (!chatId || !id) {
+    console.warn("Skipping realtime message with an invalid WhatsApp ID.");
+    return;
+  }
+
+  io.emit("whatsapp-message", {
+    chatId,
+    message: {
+      id,
+      body: message.body || "",
+      type: message.type || null,
+      timestamp: message.timestamp ?? null,
+      sender: message.author || message.from || null,
+      recipient: message.to || null,
+      fromMe: Boolean(message.fromMe),
+      hasMedia: Boolean(message.hasMedia),
+    },
+  });
+};
 
 const registerWhatsAppEvents = (
   client,
@@ -32,14 +66,14 @@ const registerWhatsAppEvents = (
     updateStatus("QR_REQUIRED");
     io.emit("whatsapp-qr", { qr });
     io.emit("whatsapp-status", { status: "QR-REQUIRED" });
-    console.log("qr sent to frontend");
+    // console.log("qr sent to frontend");
   });
 
   client.on("authenticated", () => {
     latestQr = null;
     updateStatus("AUTHENTICATED");
     io.emit("whatsapp-status", { status: "AUTHENTICATED" });
-    console.log("WhatsApp authenticated successfully!");
+    // console.log("WhatsApp authenticated successfully!");
   });
 
   client.on("ready", async () => {
@@ -48,63 +82,54 @@ const registerWhatsAppEvents = (
     io.emit("whatsapp-status", { status: "CONNECTED" });
 
     // ================== just doing some experiments ===========================
-    // client.on("message", (msg) => {
-    //   console.log("chat Id : ", msg);
-    // });
-
-    const chatId = "120363430274850329@g.us"; // Replace with the contact's id._serialized
-    try {
-      const chat = await client.getChatById(chatId);
-
-      if (chat) {
-        const messages = await chat.fetchMessages({ limit: 10 });
-
-        messages.forEach((msg) => {
-          const sender = msg.fromMe ? "Me" : msg._data.notifyName || msg.from;
-          console.log(
-            `[${new Date(msg.timestamp * 1000).toLocaleString()}] ${sender}: ${msg.body}`,
-          );
-        });
-      } else {
-        console.warn("Startup sample chat was not found:", chatId);
-      }
-    } catch (error) {
-      console.error("Failed to fetch startup sample chat messages:", error);
-    }
-
     // ================== just doing some experiments ===========================
 
     console.log("WhatsApp client is ready!");
 
-    console.log("Connected account:", {
-      number: client.info?.wid?.user,
-      name: client.info?.pushname,
-    });
+    // console.log("Connected account:", {
+    //   number: client.info?.wid?.user,
+    //   name: client.info?.pushname,
+    // });
   });
   client.on("message", async (msg) => {
     if (msg.fromMe) {
       return;
     }
 
-    const chatId = msg.from;
+    const chatId = serializeId(msg.from);
+    emitWhatsappMessage(io, msg);
+
     if (!chatId || getChatAiState(chatId).mode !== "AI_RESPONSE") {
       return;
     }
 
     try {
       const conversation = await getConversationContext(chatId, msg);
-      const decision = await aiChatService.generateReply(conversation);
+      const { aiInstructions, contactSettings } =
+        await getInstructionsForChat(chatId);
+      const decision = await aiChatService.generateReply(
+        conversation,
+        aiInstructions,
+        contactSettings,
+      );
 
       if (decision.status === "handoff") {
-        const state = setChatAiHandoff(chatId);
-        io.emit("chat-ai-state", { chatId, ...state });
-        console.log(`AI handed off chat ${chatId} because it could not answer confidently.`);
+        handoffChat(io, chatId);
+        console.log(
+          `AI handed off chat ${chatId} because it could not answer confidently.`,
+        );
         return;
       }
 
       await msg.reply(decision.reply);
     } catch (error) {
       console.error(`AI reply failed for chat ${chatId}:`, error);
+      handoffChat(io, chatId);
+    }
+  });
+  client.on("message_create", (msg) => {
+    if (msg.fromMe) {
+      emitWhatsappMessage(io, msg);
     }
   });
   client.on("auth_failure", (message) => {
@@ -119,10 +144,12 @@ const registerWhatsAppEvents = (
 
   client.on("disconnected", (reason) => {
     latestQr = null;
-    updateStatus("DISCONNECTED", reason);
+    const intentionalLogout = getConnectionStatus() === "DISCONNECTING";
+    const error = intentionalLogout ? "" : String(reason);
+    updateStatus("DISCONNECTED", error);
     io.emit("whatsapp-status", {
       status: "DISCONNECTED",
-      error: String(reason),
+      error,
     });
     console.log("WhatsApp disconnected:", reason);
   });

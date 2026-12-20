@@ -2,6 +2,7 @@ const chatService = require("../services/chat.service");
 const whatsappClient = require("../whatsapp/whatsapp.client");
 const serializeId = require("../utils/serializeId.utils");
 const getConversationContext = require("../services/conversation-context.service");
+const { getInstructionsForChat } = require("../services/instructions.service");
 const aiChatService = require("../services/ai-chat.service");
 const {
   getChatAiState,
@@ -119,7 +120,13 @@ const suggestReply = async (req, res) => {
 
   try {
     const conversation = await getConversationContext(chatId);
-    const suggestion = await aiChatService.generateSuggestion(conversation);
+    const { aiInstructions, contactSettings } =
+      await getInstructionsForChat(chatId);
+    const suggestion = await aiChatService.generateSuggestion(
+      conversation,
+      aiInstructions,
+      contactSettings,
+    );
     return res.status(200).json({ success: true, suggestion });
   } catch (error) {
     console.error(`Failed to generate a reply suggestion for ${chatId}:`, error);
@@ -130,4 +137,9 @@ const suggestReply = async (req, res) => {
   }
 };
 
-module.exports = { getChats, sendMessage, suggestReply, updateAiMode };
+module.exports = {
+  getChats,
+  sendMessage,
+  suggestReply,
+  updateAiMode,
+};
