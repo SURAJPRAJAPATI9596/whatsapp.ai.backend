@@ -11,7 +11,11 @@ const logger = require("./middlewares/logger.middleware");
 
 const app = express();
 app.use(logger);
-app.use(cors({ origin: process.env.FRONTEND_URL }));
+app.use(
+  cors({
+    origin: [process.env.FRONTEND_CLOUD_URL, process.env.FRONTEND_LOCAL_URL],
+  }),
+);
 app.use(express.json());
 app.use("/api/v1/contacts", contactRoutes);
 app.use("/api/v1/chats", chatRoutes);
