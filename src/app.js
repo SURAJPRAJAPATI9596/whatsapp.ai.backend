@@ -9,11 +9,46 @@ const whatsappRoutes = require("./routes/whatsapp.routes");
 const instructionsRoutes = require("./routes/instructions.routes");
 const logger = require("./middlewares/logger.middleware");
 
+const frontendOrigins = [
+  process.env.FRONTEND_CLOUD_URL,
+  process.env.FRONTEND_LOCAL_URL,
+]
+  .flatMap((value) => (typeof value === "string" ? value.split(",") : []))
+  .map((value) => value.trim())
+  .filter(Boolean)
+  .map((value) => {
+    let origin;
+    try {
+      origin = new URL(value);
+    } catch (error) {
+      throw new Error(`Invalid frontend origin configured for CORS: ${value}`, {
+        cause: error,
+      });
+    }
+
+    if (
+      !["http:", "https:"].includes(origin.protocol) ||
+      origin.username ||
+      origin.password ||
+      origin.pathname !== "/" ||
+      origin.search ||
+      origin.hash
+    ) {
+      throw new Error(
+        `CORS frontend URLs must be HTTP(S) origins without paths: ${value}`,
+      );
+    }
+
+    return origin.origin;
+  });
+const allowedFrontendOrigins = [...new Set(frontendOrigins)];
+
 const app = express();
 app.use(logger);
 app.use(
   cors({
-    origin: [process.env.FRONTEND_CLOUD_URL, process.env.FRONTEND_LOCAL_URL],
+    origin: allowedFrontendOrigins,
+    credentials: true,
   }),
 );
 app.use(express.json());
@@ -27,8 +62,9 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: [process.env.FRONTEND_CLOUD_URL, process.env.FRONTEND_LOCAL_URL], // My React frontend
+    origin: allowedFrontendOrigins,
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
