@@ -27,7 +27,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: process.env.FRONTEND_URL, // My React frontend
+    origin: [process.env.FRONTEND_CLOUD_URL, process.env.FRONTEND_LOCAL_URL], // My React frontend
     methods: ["GET", "POST"],
   },
 });
