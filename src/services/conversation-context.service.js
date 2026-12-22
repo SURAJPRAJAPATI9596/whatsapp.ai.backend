@@ -1,5 +1,6 @@
 const whatsappClient = require("../whatsapp/whatsapp.client");
 const serializeId = require("../utils/serializeId.utils");
+const { createContactNameResolver } = require("./contact-name.service");
 
 const messageTimestamp = (message) => {
   const timestamp = Number(message?.timestamp);
@@ -20,6 +21,13 @@ const getConversationContext = async (chatId, latestMessage) => {
     throw error;
   }
 
+  const isGroup = Boolean(chat.isGroup || chatId.endsWith("@g.us"));
+  const resolveContactName = createContactNameResolver();
+  const chatName =
+    (typeof chat.name === "string" && chat.name.trim()) ||
+    (!isGroup && (await resolveContactName(chatId))) ||
+    (isGroup ? "WhatsApp group" : "Unknown contact");
+
   const fetchedMessages = await chat.fetchMessages({ limit: 20 });
   const messages = Array.isArray(fetchedMessages) ? fetchedMessages : [];
   const latestId = serializeId(latestMessage?.id);
@@ -30,17 +38,35 @@ const getConversationContext = async (chatId, latestMessage) => {
     ? messages
     : [...messages, latestMessage];
 
-  return [...conversation]
-    .sort((first, second) => messageTimestamp(first) - messageTimestamp(second))
-    .map((message) => {
-      const speaker = message.fromMe
-        ? "Account owner"
-        : message.author || message.from || chat.name || "Contact";
-      const body = messageText(message);
-      return body ? `${speaker}: ${body}` : "";
-    })
+  const transcript = (
+    await Promise.all(
+      [...conversation]
+        .sort(
+          (first, second) =>
+            messageTimestamp(first) - messageTimestamp(second),
+        )
+        .map(async (message) => {
+          let speaker = "Account owner";
+          if (!message.fromMe) {
+            speaker = isGroup
+              ? (await resolveContactName(message.author || message.from)) ||
+                "Group participant"
+              : chatName;
+          }
+
+          const body = messageText(message);
+          return body ? `${speaker}: ${body}` : "";
+        }),
+    )
+  )
     .filter(Boolean)
     .join("\n");
+
+  const chatDescription = isGroup
+    ? `WhatsApp group name: ${chatName}.`
+    : `You are chatting with ${chatName}.`;
+
+  return `${chatDescription}\nConversation transcript:\n${transcript}`;
 };
 
 module.exports = getConversationContext;

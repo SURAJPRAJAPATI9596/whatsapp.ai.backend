@@ -1,5 +1,6 @@
 const whatsappClient = require("../whatsapp/whatsapp.client");
 const serializeId = require("./../utils/serializeId.utils");
+const { createContactNameResolver } = require("./contact-name.service");
 
 const getChatMessages = async (chatId, limit) => {
   const chat = await whatsappClient.getChatById(chatId);
@@ -11,17 +12,30 @@ const getChatMessages = async (chatId, limit) => {
   }
 
   const messages = await chat.fetchMessages({ limit });
+  const resolveContactName = createContactNameResolver();
+  const isGroup = Boolean(chat.isGroup || chatId.endsWith("@g.us"));
+  const chatName =
+    (typeof chat.name === "string" && chat.name.trim()) ||
+    (await resolveContactName(chatId));
 
-  return messages.map((message) => ({
-    id: serializeId(message.id),
-    body: message.body || "",
-    type: message.type || null,
-    timestamp: message.timestamp ?? null,
-    sender: message.author || message.from || null,
-    recipient: message.to || null,
-    fromMe: Boolean(message.fromMe),
-    hasMedia: Boolean(message.hasMedia),
-  }));
+  return Promise.all(
+    messages.map(async (message) => ({
+      id: serializeId(message.id),
+      body: message.body || "",
+      type: message.type || null,
+      timestamp: message.timestamp ?? null,
+      sender: message.author || message.from || null,
+      senderName: message.fromMe
+        ? "You"
+        : isGroup
+          ? await resolveContactName(message.author || message.from)
+          : chatName ||
+            (await resolveContactName(message.author || message.from)),
+      recipient: message.to || null,
+      fromMe: Boolean(message.fromMe),
+      hasMedia: Boolean(message.hasMedia),
+    })),
+  );
 };
 
 module.exports = { getChatMessages };

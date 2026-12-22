@@ -2,6 +2,7 @@ const qrcode = require("qrcode-terminal");
 const aiChatService = require("./../services/ai-chat.service");
 const getConversationContext = require("../services/conversation-context.service");
 const { getInstructionsForChat } = require("../services/instructions.service");
+const { createContactNameResolver } = require("../services/contact-name.service");
 const {
   getChatAiState,
   setChatAiHandoff,
@@ -19,7 +20,7 @@ const handoffChat = (io, chatId) => {
   }
 };
 
-const emitWhatsappMessage = (io, message) => {
+const emitWhatsappMessage = async (io, message) => {
   const chatId = serializeId(message.fromMe ? message.to : message.from);
   const id = serializeId(message.id);
 
@@ -27,6 +28,11 @@ const emitWhatsappMessage = (io, message) => {
     console.warn("Skipping realtime message with an invalid WhatsApp ID.");
     return;
   }
+
+  const resolveContactName = createContactNameResolver();
+  const senderName = message.fromMe
+    ? "You"
+    : await resolveContactName(message.author || message.from);
 
   io.emit("whatsapp-message", {
     chatId,
@@ -36,10 +42,17 @@ const emitWhatsappMessage = (io, message) => {
       type: message.type || null,
       timestamp: message.timestamp ?? null,
       sender: message.author || message.from || null,
+      senderName,
       recipient: message.to || null,
       fromMe: Boolean(message.fromMe),
       hasMedia: Boolean(message.hasMedia),
     },
+  });
+};
+
+const publishWhatsappMessage = (io, message) => {
+  emitWhatsappMessage(io, message).catch((error) => {
+    console.error("Failed to publish a WhatsApp message over Socket.IO:", error);
   });
 };
 
@@ -97,7 +110,7 @@ const registerWhatsAppEvents = (
     }
 
     const chatId = serializeId(msg.from);
-    emitWhatsappMessage(io, msg);
+    publishWhatsappMessage(io, msg);
 
     if (!chatId || getChatAiState(chatId).mode !== "AI_RESPONSE") {
       return;
@@ -129,7 +142,7 @@ const registerWhatsAppEvents = (
   });
   client.on("message_create", (msg) => {
     if (msg.fromMe) {
-      emitWhatsappMessage(io, msg);
+      publishWhatsappMessage(io, msg);
     }
   });
   client.on("auth_failure", (message) => {
