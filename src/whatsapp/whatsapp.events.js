@@ -2,7 +2,9 @@ const qrcode = require("qrcode-terminal");
 const aiChatService = require("./../services/ai-chat.service");
 const getConversationContext = require("../services/conversation-context.service");
 const { getInstructionsForChat } = require("../services/instructions.service");
-const { createContactNameResolver } = require("../services/contact-name.service");
+const {
+  createContactNameResolver,
+} = require("../services/contact-name.service");
 const {
   getChatAiState,
   setChatAiHandoff,
@@ -52,7 +54,10 @@ const emitWhatsappMessage = async (io, message) => {
 
 const publishWhatsappMessage = (io, message) => {
   emitWhatsappMessage(io, message).catch((error) => {
-    console.error("Failed to publish a WhatsApp message over Socket.IO:", error);
+    console.error(
+      "Failed to publish a WhatsApp message over Socket.IO:",
+      error,
+    );
   });
 };
 
@@ -71,6 +76,7 @@ const registerWhatsAppEvents = (
 
     if (latestQr) {
       socket.emit("whatsapp-qr", { qr: latestQr });
+      console.log("qr code data log from event.js : ", latestQr);
     }
   });
 
