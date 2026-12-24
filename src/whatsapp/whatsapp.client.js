@@ -7,7 +7,7 @@ const whatsappClient = new Client({
     dataPath: whatsappConfig.dataPath,
   }),
 
-  authTimeoutMs: 120000,
+  authTimeoutMs: 1000000,
 
   puppeteer: {
     headless: true, // Temporarily show browser for debugging
