@@ -10,7 +10,7 @@
     "build": "npm install",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "postinstall": "patch-package",
+    "postinstall": "node scripts/apply-whatsapp-web-patch.js",
     "test": "node --test"
   },
   "dependencies": {
