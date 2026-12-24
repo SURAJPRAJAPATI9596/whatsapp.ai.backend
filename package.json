@@ -10,6 +10,7 @@
     "build": "npm install",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "postinstall": "patch-package",
     "test": "node --test"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "groq-sdk": "^1.6.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "patch-package": "^8.0.1",
     "puppeteer": "^26.3.0",
     "socket.io": "^4.8.4",
     "whatsapp-web.js": "https://codeload.github.com/wwebjs/whatsapp-web.js/tar.gz/38eb45b2759450cc6fccb6a7a3f2cbc3bdb87db2"

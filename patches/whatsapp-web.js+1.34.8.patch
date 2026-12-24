@@ -1,0 +1,124 @@
+diff --git a/node_modules/whatsapp-web.js/src/Client.js b/node_modules/whatsapp-web.js/src/Client.js
+index fd8e316..0ab837a 100644
+--- a/node_modules/whatsapp-web.js/src/Client.js
++++ b/node_modules/whatsapp-web.js/src/Client.js
+@@ -140,6 +140,16 @@ class Client extends EventEmitter {
+                 () => {
+                     const state = window.require('WAWebBackendEventBus')
+                         .BackendEventBus.socketState;
++                    const qr = document.querySelector(
++                        '[data-testid="link-device-qr-code"]',
++                    );
++                    const chats = document.querySelector('#pane-side');
++                    if (qr || chats) {
++                        return {
++                            need: Boolean(qr),
++                            state: qr ? 'UNPAIRED' : 'CONNECTED',
++                        };
++                    }
+                     if (
+                         !state ||
+                         state === 'OPENING' ||
+@@ -246,25 +256,67 @@ class Client extends EventEmitter {
+                             ',' +
+                             platform;
+ 
++                        let lastQR = null;
++                        let paintedQRSeen = false;
++                        const emitQR = (code) => {
++                            if (!code || code === lastQR) return;
++                            lastQR = code;
++                            window.onQRChangedEvent(code);
++                        };
++                        const emitPaintedQR = () => {
++                            const qrElement = document.querySelector(
++                                '[data-testid="link-device-qr-code"]',
++                            );
++                            const candidates = qrElement
++                                ? [
++                                      qrElement,
++                                      ...qrElement.querySelectorAll(
++                                          '[data-ref]',
++                                      ),
++                                  ]
++                                : [...document.querySelectorAll('[data-ref]')];
++                            const holder = candidates.find(
++                                (element) =>
++                                    element.hasAttribute('data-ref') &&
++                                    (element.matches('canvas') ||
++                                        element.querySelector('canvas')),
++                            );
++                            if (!holder) return false;
++                            const code = holder.getAttribute('data-ref');
++                            paintedQRSeen = true;
++                            emitQR(code);
++                            return true;
++                        };
+                         const onRefChange = (_, ref) => {
+                             if (ref == null) return;
+-                            window.onQRChangedEvent(getQR(ref));
++                            if (!emitPaintedQR() && !paintedQRSeen) {
++                                emitQR(getQR(ref));
++                            }
+                         };
+ 
+-                        window.onQRChangedEvent(
+-                            getQR(window.require('WAWebConnModel').Conn.ref),
+-                        ); // initial qr
+-                        window
+-                            .require('WAWebConnModel')
+-                            .Conn.on('change:ref', onRefChange); // future QR changes
++                        if (!emitPaintedQR()) {
++                            const ref =
++                                window.require('WAWebConnModel').Conn.ref;
++                            if (ref) emitQR(getQR(ref));
++                        }
++                        const conn = window.require('WAWebConnModel').Conn;
++                        conn.on('change:ref', onRefChange);
++                        const qrObserver = new MutationObserver(() => {
++                            emitPaintedQR();
++                        });
++                        qrObserver.observe(document.body, {
++                            subtree: true,
++                            childList: true,
++                            attributes: true,
++                            attributeFilter: ['data-ref'],
++                        });
+ 
+                         // Remove QR listener once authentication succeeds
+                         window
+                             .require('WAWebBackendEventBus')
+                             .BackendEventBus.on('open_socket_stream', () => {
+-                                window
+-                                    .require('WAWebConnModel')
+-                                    .Conn.off('change:ref', onRefChange);
++                                qrObserver.disconnect();
++                                conn.off('change:ref', onRefChange);
+                             });
+                     });
+                 }
+@@ -278,10 +330,20 @@ class Client extends EventEmitter {
+                         state == 'UNPAIRED_IDLE' &&
+                         !pairWithPhoneNumber.phoneNumber
+                     ) {
+-                        // refresh qr code
+-                        await this.pupPage.evaluate(() => {
+-                            window.require('WAWebCmd').Cmd.refreshQR();
+-                        });
++                        await this.pupPage
++                            .evaluate(() => {
++                                const bus = window.require(
++                                    'WAWebBackendEventBus',
++                                ).BackendEventBus;
++                                if (
++                                    typeof bus?.triggerRefreshQR === 'function'
++                                ) {
++                                    return bus.triggerRefreshQR();
++                                }
++                                return window
++                                    .require('WAWebCmd')
++                                    .Cmd.refreshQR();
++                            });
+                     }
+                 },
+             );
