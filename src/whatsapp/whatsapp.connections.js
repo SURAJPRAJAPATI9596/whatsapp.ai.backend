@@ -23,6 +23,7 @@ const initializeWhatsApp = async (io) => {
   }
 
   isInitializing = true;
+
   updateStatus("INITIALIZING");
 
   try {
@@ -50,7 +51,6 @@ const initializeWhatsApp = async (io) => {
       status: "DISCONNECTED",
       error: error.message,
     });
-    console.error("WhatsApp initialization error:", error);
     throw error;
   } finally {
     isInitializing = false;
@@ -59,7 +59,9 @@ const initializeWhatsApp = async (io) => {
 
 const logoutWhatsApp = async (io) => {
   if (isInitializing || isLoggingOut) {
-    const error = new Error("Wait for the current WhatsApp connection operation to finish.");
+    const error = new Error(
+      "Wait for the current WhatsApp connection operation to finish.",
+    );
     error.statusCode = 409;
     throw error;
   }

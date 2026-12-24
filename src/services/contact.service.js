@@ -3,7 +3,6 @@ const serializeId = require("./../utils/serializeId.utils");
 
 const getContacts = async () => {
   const contacts = await whatsappClient.getContacts();
-  console.log("log from contact.service : ", contacts);
 
   return contacts.map((contact) => ({
     id: serializeId(contact.id),

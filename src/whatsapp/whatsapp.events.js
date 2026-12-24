@@ -1,4 +1,3 @@
-const qrcode = require("qrcode-terminal");
 const aiChatService = require("./../services/ai-chat.service");
 const getConversationContext = require("../services/conversation-context.service");
 const { getInstructionsForChat } = require("../services/instructions.service");
@@ -76,7 +75,6 @@ const registerWhatsAppEvents = (
 
     if (latestQr) {
       socket.emit("whatsapp-qr", { qr: latestQr });
-      console.log("qr code data log from event.js : ", latestQr);
     }
   });
 
@@ -85,14 +83,12 @@ const registerWhatsAppEvents = (
     updateStatus("QR_REQUIRED");
     io.emit("whatsapp-qr", { qr });
     io.emit("whatsapp-status", { status: "QR-REQUIRED" });
-    // console.log("qr sent to frontend");
   });
 
   client.on("authenticated", () => {
     latestQr = null;
     updateStatus("AUTHENTICATED");
     io.emit("whatsapp-status", { status: "AUTHENTICATED" });
-    // console.log("WhatsApp authenticated successfully!");
   });
 
   client.on("ready", async () => {
@@ -100,15 +96,7 @@ const registerWhatsAppEvents = (
     updateStatus("CONNECTED");
     io.emit("whatsapp-status", { status: "CONNECTED" });
 
-    // ================== just doing some experiments ===========================
-    // ================== just doing some experiments ===========================
-
     console.log("WhatsApp client is ready!");
-
-    // console.log("Connected account:", {
-    //   number: client.info?.wid?.user,
-    //   name: client.info?.pushname,
-    // });
   });
   client.on("message", async (msg) => {
     if (msg.fromMe) {
@@ -134,9 +122,6 @@ const registerWhatsAppEvents = (
 
       if (decision.status === "handoff") {
         handoffChat(io, chatId);
-        console.log(
-          `AI handed off chat ${chatId} because it could not answer confidently.`,
-        );
         return;
       }
 
