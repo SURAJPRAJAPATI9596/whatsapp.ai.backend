@@ -37,14 +37,18 @@ class MongoSessionStore {
     await Promise.all(oldFiles.map((file) => this.bucket.delete(file._id)));
   }
 
-  async extract({ session, path }) {
+  async extract({ session, path: extractPath }) {
     const file = await this.findSession(session);
     if (!file) {
       throw new Error("The stored WhatsApp session was not found.");
     }
+    const dir = path.dirname(extractPath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     await pipeline(
       this.bucket.openDownloadStream(file._id),
-      fs.createWriteStream(path),
+      fs.createWriteStream(extractPath),
     );
   }
 

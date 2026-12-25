@@ -13,7 +13,7 @@ const createWhatsappClient = (userId, instanceId) => {
     store: sessionStore,
   });
 
-  return new Client({
+  const client = new Client({
     authStrategy,
     authTimeoutMs: 120000,
     puppeteer: {
@@ -30,6 +30,8 @@ const createWhatsappClient = (userId, instanceId) => {
       ],
     },
   });
+  client._sessionStore = sessionStore;
+  return client;
 };
 
 module.exports = createWhatsappClient;

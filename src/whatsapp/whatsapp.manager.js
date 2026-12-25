@@ -198,6 +198,20 @@ class WhatsappManager {
     });
   }
 
+  async clearSession(userId) {
+    const record = this.clients.get(userId);
+    if (record?.client?._sessionStore) {
+      await record.client._sessionStore
+        .delete({ session: `RemoteAuth-${userId}` })
+        .catch((error) => {
+          console.error(
+            `Failed to clear stored WhatsApp session for user ${userId}:`,
+            error,
+          );
+        });
+    }
+  }
+
   async requestAssignment(userId) {
     const redis = getRedisRuntime();
     if (!redis) {

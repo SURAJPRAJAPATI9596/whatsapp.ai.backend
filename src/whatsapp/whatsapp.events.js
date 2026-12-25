@@ -39,11 +39,28 @@ const registerWhatsAppEvents = (client, userId, io, manager) => {
     console.error(`WhatsApp authentication failed for user ${userId}:`, message);
   });
 
-  client.on("disconnected", (reason) => {
+  client.on("disconnected", async (reason) => {
     manager.publishStatus(userId, "DISCONNECTED", reason).catch((error) => {
       console.error("Failed to publish WhatsApp disconnect status:", error);
     });
     console.log(`WhatsApp disconnected for user ${userId}:`, reason);
+
+    if (reason === "LOGOUT") {
+      try {
+        await manager.logoutLocal(userId).catch((error) => {
+          console.error(
+            `Failed to logout local client after WHATSAPP_LOGOUT for user ${userId}:`,
+            error,
+          );
+        });
+        await manager.clearSession(userId);
+      } catch (error) {
+        console.error(
+          `WhatsApp session cleanup failed after LOGOUT for user ${userId}:`,
+          error,
+        );
+      }
+    }
   });
 };
 
