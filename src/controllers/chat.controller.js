@@ -1,9 +1,5 @@
 const chatService = require("../services/chat.service");
-const whatsappClient = require("../whatsapp/whatsapp.client");
-const serializeId = require("../utils/serializeId.utils");
-const getConversationContext = require("../services/conversation-context.service");
-const { getInstructionsForChat } = require("../services/instructions.service");
-const aiChatService = require("../services/ai-chat.service");
+const whatsappManager = require("../whatsapp/whatsapp.manager");
 const {
   getChatAiState,
   setChatAiMode,
@@ -16,7 +12,7 @@ const validChatId = (chatId) => CHAT_ID_PATTERN.test(chatId);
 
 const getChats = async (req, res) => {
   try {
-    const chats = await chatService.getChats();
+    const chats = await chatService.getChats(req.user.id);
     return res.status(200).json({
       success: true,
       message: "Chats fetched successfully",
@@ -32,7 +28,7 @@ const getChats = async (req, res) => {
   }
 };
 
-const updateAiMode = (req, res) => {
+const updateAiMode = async (req, res) => {
   const { chatId } = req.params;
   const { mode } = req.body || {};
 
@@ -48,8 +44,11 @@ const updateAiMode = (req, res) => {
   }
 
   try {
-    const state = setChatAiMode(chatId, mode);
-    req.app.get("io").emit("chat-ai-state", { chatId, ...state });
+    const state = await setChatAiMode(req.user.id, chatId, mode);
+    req.app
+      .get("io")
+      .to(`user:${req.user.id}`)
+      .emit("chat-ai-state", { chatId, ...state });
     return res.status(200).json({ success: true, chatId, ...state });
   } catch (error) {
     console.error(`Failed to update AI mode for chat ${chatId}:`, error);
@@ -75,7 +74,7 @@ const sendMessage = async (req, res) => {
     });
   }
 
-  if (getChatAiState(chatId).mode === "AI_RESPONSE") {
+  if ((await getChatAiState(req.user.id, chatId)).mode === "AI_RESPONSE") {
     return res.status(409).json({
       success: false,
       message: "Switch to My reply or AI-suggestion to send a message.",
@@ -83,17 +82,13 @@ const sendMessage = async (req, res) => {
   }
 
   try {
-    const message = await whatsappClient.sendMessage(chatId, body);
+    const message = await whatsappManager.execute(req.user.id, "messages.send", {
+      chatId,
+      body,
+    });
     return res.status(200).json({
       success: true,
-      message: {
-        id: serializeId(message.id),
-        body: message.body || body,
-        type: message.type || "chat",
-        timestamp: message.timestamp ?? Math.floor(Date.now() / 1000),
-        fromMe: true,
-        hasMedia: Boolean(message.hasMedia),
-      },
+      message,
     });
   } catch (error) {
     console.error(`Failed to send WhatsApp message to ${chatId}:`, error);
@@ -111,7 +106,7 @@ const suggestReply = async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid chat ID" });
   }
 
-  if (getChatAiState(chatId).mode !== "AI_SUGGESTION") {
+  if ((await getChatAiState(req.user.id, chatId)).mode !== "AI_SUGGESTION") {
     return res.status(409).json({
       success: false,
       message: "Switch to AI-suggestion mode before requesting a suggestion.",
@@ -119,13 +114,10 @@ const suggestReply = async (req, res) => {
   }
 
   try {
-    const conversation = await getConversationContext(chatId);
-    const { aiInstructions, contactSettings } =
-      await getInstructionsForChat(chatId);
-    const suggestion = await aiChatService.generateSuggestion(
-      conversation,
-      aiInstructions,
-      contactSettings,
+    const suggestion = await whatsappManager.execute(
+      req.user.id,
+      "chat.suggest",
+      { chatId },
     );
     return res.status(200).json({ success: true, suggestion });
   } catch (error) {

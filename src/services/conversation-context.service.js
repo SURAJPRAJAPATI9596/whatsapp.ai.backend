@@ -1,4 +1,3 @@
-const whatsappClient = require("../whatsapp/whatsapp.client");
 const serializeId = require("../utils/serializeId.utils");
 const { createContactNameResolver } = require("./contact-name.service");
 
@@ -12,8 +11,8 @@ const messageText = (message) => {
   return body || (message?.hasMedia === true ? "[media message]" : "");
 };
 
-const getConversationContext = async (chatId, latestMessage) => {
-  const chat = await whatsappClient.getChatById(chatId);
+const getConversationContext = async (client, chatId, latestMessage) => {
+  const chat = await client.getChatById(chatId);
 
   if (!chat) {
     const error = new Error("Chat not found");
@@ -22,7 +21,7 @@ const getConversationContext = async (chatId, latestMessage) => {
   }
 
   const isGroup = Boolean(chat.isGroup || chatId.endsWith("@g.us"));
-  const resolveContactName = createContactNameResolver();
+  const resolveContactName = createContactNameResolver(client);
   const chatName =
     (typeof chat.name === "string" && chat.name.trim()) ||
     (!isGroup && (await resolveContactName(chatId))) ||

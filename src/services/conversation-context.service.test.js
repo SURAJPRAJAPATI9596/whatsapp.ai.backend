@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const whatsappClient = require("../whatsapp/whatsapp.client");
 const getConversationContext = require("./conversation-context.service");
 
 test("direct-chat context gives the AI the contact's display name", async (t) => {
@@ -17,9 +16,9 @@ test("direct-chat context gives the AI the contact's display name", async (t) =>
       },
     ],
   };
-  t.mock.method(whatsappClient, "getChatById", async () => chat);
+  const client = { getChatById: async () => chat };
 
-  const context = await getConversationContext("jordan@example");
+  const context = await getConversationContext(client, "jordan@example");
 
   assert.match(context, /You are chatting with Jordan Lee/);
   assert.match(context, /Jordan Lee: Are you available\?/);
@@ -48,12 +47,12 @@ test("group-chat context identifies the group and names each participant", async
       },
     ],
   };
-  t.mock.method(whatsappClient, "getChatById", async () => chat);
-  t.mock.method(whatsappClient, "getContactById", async () => ({
-    name: "Alex Morgan",
-  }));
+  const client = {
+    getChatById: async () => chat,
+    getContactById: async () => ({ name: "Alex Morgan" }),
+  };
 
-  const context = await getConversationContext("project-team@g.us");
+  const context = await getConversationContext(client, "project-team@g.us");
 
   assert.match(context, /WhatsApp group name: Project Team/);
   assert.match(context, /Alex Morgan: I finished the draft\./);

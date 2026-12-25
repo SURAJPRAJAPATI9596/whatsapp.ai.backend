@@ -1,17 +1,21 @@
-const { getConnectionStatus } = require("../whatsapp/whatsapp.connections");
+const { whatsappManager } = require("../whatsapp/whatsapp.connections");
 
-const requireWhatsAppConnected = (req, res, next) => {
-  const status = getConnectionStatus();
+const requireWhatsAppConnected = async (req, res, next) => {
+  try {
+    const { status } = await whatsappManager.getState(req.user.id);
 
-  if (status !== "CONNECTED") {
-    return res.status(503).json({
-      success: false,
-      message: "WhatsApp is not connected error from backend",
-      status,
-    });
+    if (status !== "CONNECTED") {
+      return res.status(503).json({
+        success: false,
+        message: "Connect your WhatsApp account to continue.",
+        status,
+      });
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
   }
-
-  return next();
 };
 
 module.exports = requireWhatsAppConnected;

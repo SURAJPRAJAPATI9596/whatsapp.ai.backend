@@ -81,9 +81,8 @@ const resolveContactSettings = (aiInstructions, chatId) => {
   };
 };
 
-const getInstructionsForChat = async (chatId) => {
-  // The backend currently owns one WhatsApp client and one instruction profile.
-  const aiInstructions = await AiInstructions.findOne().lean();
+const getInstructionsForChat = async (userId, chatId) => {
+  const aiInstructions = await AiInstructions.findOne({ userId }).lean();
   const instructions = isRecord(aiInstructions) ? aiInstructions : null;
 
   return {

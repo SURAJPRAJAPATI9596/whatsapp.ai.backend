@@ -1,73 +1,62 @@
 const express = require("express");
 const {
-  getConnectionError,
-  getConnectionStatus,
   initializeWhatsApp,
   logoutWhatsApp,
+  whatsappManager,
 } = require("../whatsapp/whatsapp.connections");
 const requireWhatsAppConnected = require("../middlewares/whatsapp.middleware");
+const { requireAuth } = require("../middlewares/auth.middleware");
 
 const router = express.Router();
 
-router.get("/status", (req, res) => {
-  return res.status(200).json({
-    success: true,
-    status: getConnectionStatus(),
-    error: getConnectionError(),
-  });
-});
+router.use(requireAuth);
 
-router.post("/connect", (req, res) => {
-  const io = req.app.get("io");
-
-  if (!io) {
-    return res.status(500).json({
-      success: false,
-      message: "WhatsApp connection service is unavailable.",
-    });
-  }
-
-  initializeWhatsApp(io).catch((error) => {
-    console.error("WhatsApp retry initialization failed:", error);
-  });
-
-  return res.status(202).json({
-    success: true,
-    status: getConnectionStatus(),
-    error: getConnectionError(),
-  });
-});
-
-router.post("/logout", requireWhatsAppConnected, async (req, res) => {
-  const io = req.app.get("io");
-
-  if (!io) {
-    return res.status(500).json({
-      success: false,
-      message: "WhatsApp connection service is unavailable.",
-    });
-  }
-
+router.get("/status", async (req, res, next) => {
   try {
-    await logoutWhatsApp(io);
+    const { status, error } = await whatsappManager.getState(req.user.id);
     return res.status(200).json({
       success: true,
-      status: getConnectionStatus(),
+      status,
+      error,
     });
   } catch (error) {
-    if (error.statusCode === 409) {
-      return res.status(409).json({
+    return next(error);
+  }
+});
+
+router.post("/connect", async (req, res, next) => {
+  try {
+    await initializeWhatsApp(req.user.id);
+    const { status, error } = await whatsappManager.getState(req.user.id);
+    return res.status(202).json({ success: true, status, error });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
         success: false,
         message: error.message,
-        status: getConnectionStatus(),
+        status: error.connectionStatus,
       });
     }
+    return next(error);
+  }
+});
 
-    console.error("WhatsApp logout failed:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Unable to log out from WhatsApp.",
+router.post("/logout", requireWhatsAppConnected, async (req, res, next) => {
+  try {
+    await logoutWhatsApp(req.user.id);
+    return res.status(200).json({
+      success: true,
+      status: (await whatsappManager.getState(req.user.id)).status,
     });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+        status: error.connectionStatus,
+      });
+    }
+    return next(error);
   }
 });
 

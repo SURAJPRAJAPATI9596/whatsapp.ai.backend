@@ -130,7 +130,9 @@ const sendError = (res, error, action) => {
 
 const getInstructions = async (req, res) => {
   try {
-    const instructions = await AiInstructions.findOne().lean();
+    const instructions = await AiInstructions.findOne({
+      userId: req.user.id,
+    }).lean();
     return res.status(200).json({
       success: true,
       instructions: toProfileResponse(instructions),
@@ -152,7 +154,7 @@ const createInstructions = async (req, res) => {
   }
 
   try {
-    const existing = await AiInstructions.exists({});
+    const existing = await AiInstructions.exists({ userId: req.user.id });
     if (existing) {
       return res.status(409).json({
         success: false,
@@ -161,6 +163,7 @@ const createInstructions = async (req, res) => {
     }
 
     const instructions = await AiInstructions.create({
+      userId: req.user.id,
       ...payload,
       isCompleted: true,
     });
@@ -186,7 +189,7 @@ const updateInstructions = async (req, res) => {
 
   try {
     const instructions = await AiInstructions.findOneAndUpdate(
-      {},
+      { userId: req.user.id },
       { $set: { ...payload, isCompleted: true } },
       {
         new: true,
@@ -206,7 +209,9 @@ const updateInstructions = async (req, res) => {
 
 const deleteInstructions = async (req, res) => {
   try {
-    const instructions = await AiInstructions.findOneAndDelete({});
+    const instructions = await AiInstructions.findOneAndDelete({
+      userId: req.user.id,
+    });
     if (!instructions) {
       return res.status(404).json({
         success: false,

@@ -1,69 +1,43 @@
-const fs = require("fs");
-const path = require("path");
+const ChatAiState = require("../models/chat-ai-state.model");
 
-const statePath = path.join(__dirname, "..", "..", ".whatsapp-ai-chat-state.json");
-const temporaryPath = `${statePath}.${process.pid}.tmp`;
 const validModes = new Set(["MY_REPLY", "AI_RESPONSE", "AI_SUGGESTION"]);
 
-const loadStates = () => {
-  try {
-    const data = fs.readFileSync(statePath, "utf8");
-    const parsed = JSON.parse(data);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : {};
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return {};
-    }
-
-    throw error;
-  }
-};
-
-let states = loadStates();
-
-const persistStates = (nextStates) => {
-  fs.writeFileSync(temporaryPath, JSON.stringify(nextStates, null, 2));
-  fs.renameSync(temporaryPath, statePath);
-};
-
-const getChatAiState = (chatId) => {
-  const saved = states[chatId];
-
+const getChatAiState = async (userId, chatId) => {
+  const state = await ChatAiState.findOne({ userId, chatId }).lean();
   return {
-    mode: validModes.has(saved?.mode) ? saved.mode : "AI_RESPONSE",
-    handoff: saved?.handoff === true,
+    mode: validModes.has(state?.mode) ? state.mode : "AI_RESPONSE",
+    handoff: state?.handoff === true,
   };
 };
 
-const setChatAiMode = (chatId, mode) => {
+const setChatAiMode = async (userId, chatId, mode) => {
   if (!validModes.has(mode)) {
     throw new Error("Invalid AI mode.");
   }
 
-  const previous = getChatAiState(chatId);
-  const next = {
-    mode,
-    handoff: mode === "AI_RESPONSE" ? false : previous.handoff,
-  };
+  const previous = await getChatAiState(userId, chatId);
+  const state = await ChatAiState.findOneAndUpdate(
+    { userId, chatId },
+    {
+      $set: {
+        mode,
+        handoff: mode === "AI_RESPONSE" ? false : previous.handoff,
+      },
+    },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+  ).lean();
 
-  const nextStates = { ...states, [chatId]: next };
-  persistStates(nextStates);
-  states = nextStates;
-  return next;
+  return { mode: state.mode, handoff: state.handoff };
 };
 
-const setChatAiHandoff = (chatId) => {
-  const next = { mode: "MY_REPLY", handoff: true };
-  const nextStates = { ...states, [chatId]: next };
-  persistStates(nextStates);
-  states = nextStates;
-  return next;
+const setChatAiHandoff = async (userId, chatId) => {
+  const state = await ChatAiState.findOneAndUpdate(
+    { userId, chatId },
+    { $set: { mode: "MY_REPLY", handoff: true } },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+  ).lean();
+
+  return { mode: state.mode, handoff: state.handoff };
 };
 
-module.exports = {
-  getChatAiState,
-  setChatAiHandoff,
-  setChatAiMode,
-};
+module.exports = { getChatAiState, setChatAiHandoff, setChatAiMode };

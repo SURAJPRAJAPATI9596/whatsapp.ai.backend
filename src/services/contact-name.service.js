@@ -1,19 +1,31 @@
-const whatsappClient = require("../whatsapp/whatsapp.client");
 const serializeId = require("../utils/serializeId.utils");
 
 const getContactDisplayName = (contact) => {
   const name = [
     contact?.name,
     contact?.pushname,
+    contact?.verifiedName,
     contact?.shortName,
-    contact?.number,
-    contact?.id?.user,
   ].find((value) => typeof value === "string" && value.trim());
 
-  return name ? name.trim() : null;
+  if (!name) {
+    return null;
+  }
+
+  const normalizedName = name.trim();
+  const serializedId = serializeId(contact?.id);
+  const phoneNumber = String(contact?.number || "");
+  if (
+    normalizedName === serializedId ||
+    normalizedName === phoneNumber ||
+    /^\+?\d+$/.test(normalizedName)
+  ) {
+    return null;
+  }
+  return normalizedName;
 };
 
-const createContactNameResolver = () => {
+const createContactNameResolver = (client) => {
   const names = new Map();
 
   return async (contactId) => {
@@ -24,13 +36,9 @@ const createContactNameResolver = () => {
 
     if (!names.has(serializedId)) {
       const lookup = Promise.resolve()
-        .then(() => whatsappClient.getContactById(serializedId))
+        .then(() => client.getContactById(serializedId))
         .then(getContactDisplayName)
-        .catch((error) => {
-          console.warn(
-            "Unable to resolve a WhatsApp contact display name:",
-            error,
-          );
+        .catch(() => {
           return null;
         });
       names.set(serializedId, lookup);

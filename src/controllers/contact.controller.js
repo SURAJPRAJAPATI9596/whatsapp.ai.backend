@@ -2,7 +2,7 @@ const contactService = require("../services/contact.service");
 
 const getContacts = async (req, res) => {
   try {
-    const contacts = await contactService.getContacts();
+    const contacts = await contactService.getContacts(req.user.id);
     return res.status(200).json({
       success: true,
       message: "Contacts fetched successfully",

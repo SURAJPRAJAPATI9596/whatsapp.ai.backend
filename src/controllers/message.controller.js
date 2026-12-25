@@ -36,10 +36,15 @@ const getChatMessages = async (req, res) => {
   }
 
   try {
-    const messages = await messageService.getChatMessages(chatId, limit);
+    const { chat, messages } = await messageService.getChatMessages(
+      req.user.id,
+      chatId,
+      limit,
+    );
     return res.status(200).json({
       success: true,
       message: "Messages fetched successfully",
+      chat,
       count: messages.length,
       messages,
     });
