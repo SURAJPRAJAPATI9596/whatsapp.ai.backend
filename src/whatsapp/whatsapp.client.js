@@ -19,6 +19,8 @@ const createWhatsappClient = (userId, instanceId) => {
     puppeteer: {
       headless: true,
       executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+      timeout: 180000,
+      protocolTimeout: 180000,
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
@@ -26,7 +28,12 @@ const createWhatsappClient = (userId, instanceId) => {
         "--disable-gpu",
         "--disable-extensions",
         "--disable-background-networking",
+        "--disable-background-timer-throttling",
+        "--disable-renderer-backgrounding",
+        "--disable-sync",
+        "--disable-features=Translate,BackForwardCache,IsolateOrigins,site-per-process",
         "--no-zygote",
+        "--single-process",
       ],
     },
   });
